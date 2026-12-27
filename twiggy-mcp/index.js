@@ -165,5 +165,5 @@ app.post('/mcp', async (req, res) => {
 
 app.get('/health', (req, res) => res.json({ status: 'ok' }))
 
-const PORT = process.env.MCP_PORT || 4000
+const PORT = process.env.PORT || process.env.MCP_PORT || 4000
 app.listen(PORT, () => console.log(`MCP server running on port ${PORT}`))

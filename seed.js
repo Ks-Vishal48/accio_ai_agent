@@ -1,3 +1,4 @@
+import 'dotenv/config'
 import mongoose from 'mongoose'
 import fs from 'fs'
 import Restaurant from './model/restaurant.js'

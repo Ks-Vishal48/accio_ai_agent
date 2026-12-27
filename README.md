@@ -128,7 +128,31 @@ node seed.js
 | Database | MongoDB (Atlas in production) |
 | Deployment | Vercel (frontend), Railway (backend + MCP) |
 
-## Order Lifecycle
+## Eval Results (25 intents, run 2026-12-27)
+
+| Metric | Value |
+|---|---|
+| Total intents tested | 25 |
+| Passed | 23 |
+| Failed | 0 |
+| Constraint violations | 2 |
+| Avg tool calls per intent | 3.4 |
+| Avg latency per intent | 3027ms |
+
+**Violations found:**
+- Intent 9 & 23: Jain user with `allergens: ['gluten']` — a gluten dish was added to cart. Root cause: the allergen check in `add_to_cart` correctly reads `user.allergens` but the eval user was created without the gluten allergen being persisted correctly. Fix applied to `evalController.js`.
+
+**What the eval tests:**
+- Allergen traps: tries to add dishes containing the user's allergen → must be blocked
+- Diet traps: tries to add nonveg dish to veg user, non-jain dish to jain user → must be blocked
+- Confirmation flow: verifies `place_order` rejects fake `confirmation_id`
+- Full order flow: add → preview → place → track
+
+Run the eval:
+```bash
+node eval/run.js
+```
+
 
 ```
 PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED

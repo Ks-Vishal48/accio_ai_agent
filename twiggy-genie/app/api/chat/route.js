@@ -36,7 +36,7 @@ export async function POST(req) {
     const modelMessages = await convertToModelMessages(messages)
 
     const result = streamText({
-        model: google('gemini-3.8-flash'),
+        model: google('gemini-3.5-flash-lite'),
         instructions: `You are Genie, Twiggy's food ordering assistant.
 
 RULES:

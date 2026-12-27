@@ -147,13 +147,13 @@ const createMcpServer = (token) => {
 app.post('/mcp', async (req, res) => {
       const authHeader = req.headers.authorization
     const token = authHeader?.replace('Bearer ', '').trim()
-    console.log('token:', token)
     if (!token) return res.status(401).json({ message: 'No token provided' })
 
     try {
         const server = createMcpServer(token)
         const transport = new StreamableHTTPServerTransport({
-            sessionIdGenerator: undefined
+            sessionIdGenerator: undefined,
+            enableJsonResponse: true
         }) 
         await server.connect(transport)
         await transport.handleRequest(req, res, req.body)

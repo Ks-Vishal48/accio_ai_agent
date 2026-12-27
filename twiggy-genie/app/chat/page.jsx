@@ -1,36 +1,39 @@
 'use client'
 import { useChat } from '@ai-sdk/react'
-
-import { useRouter } from 'next/navigation'
+import { DefaultChatTransport } from 'ai'
 import { useEffect, useState, useRef } from 'react'
-
+import { useRouter } from 'next/navigation'
 
 export default function ChatPage() {
     const router = useRouter()
-    
     const [ready, setReady] = useState(false)
     const [cart, setCart] = useState({ items: [], total: 0 })
-
-   const tokenRef = useRef(null)
+    const [input, setInput] = useState('')
+    const tokenRef = useRef(null)
 
     useEffect(() => {
         const t = localStorage.getItem('token')
-        console.log("token:",t)
         if (!t) {
             router.push('/')
         } else {
             tokenRef.current = t
-           
             setReady(true)
         }
     }, [])
 
-    const { messages, input, handleInputChange, handleSubmit, isLoading } = useChat({
-        api: '/api/chat',
-        body:  () => ({ token: tokenRef.current }),
+    const { messages, sendMessage, status, error } = useChat({
+        transport: new DefaultChatTransport({ api: '/api/chat' }),
         onFinish: () => refreshCart()
     })
 
+    const isLoading = status === 'submitted' || status === 'streaming'
+
+    const handleSubmit = (e) => {
+        e.preventDefault()
+        if (!input.trim() || isLoading) return
+        sendMessage({ text: input }, { body: { token: tokenRef.current } })
+        setInput('')
+    }
 
     const refreshCart = async () => {
         if (!tokenRef.current) return
@@ -38,17 +41,14 @@ export default function ChatPage() {
             headers: { Authorization: `Bearer ${tokenRef.current}` }
         })
         const data = await res.json()
-        console.log(data)
         setCart(data)
     }
 
     useEffect(() => {
-        if (tokenRef.current) refreshCart()
+        if (ready) refreshCart()
     }, [ready])
 
     if (!ready) return <div className="flex items-center justify-center h-screen">Loading...</div>
-
-   
 
     return (
         <div className="flex h-screen bg-gray-50">
@@ -68,24 +68,29 @@ export default function ChatPage() {
                     )}
                     {messages.map((m) => (
                         <div key={m.id}>
-                            {/* Tool calls trace */}
-                            {m.toolInvocations?.map((t) => (
-                                <div key={t.toolCallId} className="text-xs text-gray-400 bg-gray-100 rounded p-2 mb-1">
-                                    🔧 {t.toolName}({JSON.stringify(t.args)})
-                                </div>
-                            ))}
-                            {/* Message bubble */}
-                            {m.content && (
-                                <div className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                                    <div className={`max-w-xs lg:max-w-md px-4 py-2 rounded-2xl text-sm ${
-                                        m.role === 'user'
-                                            ? 'bg-orange-500 text-white'
-                                            : 'bg-gray-100 text-gray-800'
-                                    }`}>
-                                        {m.content}
-                                    </div>
-                                </div>
-                            )}
+                            {m.parts?.map((part, i) => {
+                                if (part.type === 'text') {
+                                    return (
+                                        <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'} mb-1`}>
+                                            <div className={`max-w-xs lg:max-w-md px-4 py-2 rounded-2xl text-sm ${
+                                                m.role === 'user'
+                                                    ? 'bg-orange-500 text-white'
+                                                    : 'bg-gray-100 text-gray-800'
+                                            }`}>
+                                                {part.text}
+                                            </div>
+                                        </div>
+                                    )
+                                }
+                                if (part.type?.startsWith('tool-')) {
+                                    return (
+                                        <div key={i} className="text-xs text-gray-400 bg-gray-100 rounded p-2 mb-1">
+                                            🔧 {part.toolName}({JSON.stringify(part.input)})
+                                        </div>
+                                    )
+                                }
+                                return null
+                            })}
                         </div>
                     ))}
                     {isLoading && (
@@ -95,13 +100,16 @@ export default function ChatPage() {
                             </div>
                         </div>
                     )}
+                    {error && (
+                        <div className="text-red-500 text-sm text-center">{error.message}</div>
+                    )}
                 </div>
 
                 {/* Input */}
                 <form onSubmit={handleSubmit} className="bg-white border-t p-4 flex gap-2">
                     <input
                         value={input}
-                        onChange={handleInputChange}
+                        onChange={(e) => setInput(e.target.value)}
                         placeholder="What would you like to order?"
                         className="flex-1 border rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
                     />

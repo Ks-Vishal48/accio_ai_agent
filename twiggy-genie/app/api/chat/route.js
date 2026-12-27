@@ -1,5 +1,5 @@
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
-import { streamText, tool } from 'ai'
+import { streamText, tool, convertToModelMessages, createUIMessageStreamResponse, toUIMessageStream, isStepCount } from 'ai'
 import { z } from 'zod'
 
 const google = createGoogleGenerativeAI({
@@ -28,12 +28,16 @@ const callMcp = async (token, toolName, args) => {
 }
 
 export async function POST(req) {
-    const { messages, token } = await req.json()
+    const body = await req.json()
+    const token = body.token
+    const messages = body.messages
     if (!token) return new Response('No token', { status: 401 })
 
+    const modelMessages = await convertToModelMessages(messages)
+
     const result = streamText({
-        model: google('gemini-2.0-flash'),
-        system: `You are Genie, Twiggy's food ordering assistant.
+        model: google('gemini-3.8-flash'),
+        instructions: `You are Genie, Twiggy's food ordering assistant.
 
 RULES:
 - Always respect the user's diet and allergens
@@ -46,11 +50,11 @@ RULES:
 
 FLOW: search_restaurants → get_menu → add_to_cart → view_cart → preview_order → (user confirms) → place_order`,
 
-        messages,
+        messages: modelMessages,
         tools: {
             search_restaurants: tool({
                 description: 'Search for open restaurants by city, cuisine, veg filter, rating or price',
-                parameters: z.object({
+                inputSchema: z.object({
                     city: z.string(),
                     cuisine: z.string().optional(),
                     veg: z.boolean().optional(),
@@ -61,7 +65,7 @@ FLOW: search_restaurants → get_menu → add_to_cart → view_cart → preview_
             }),
             get_menu: tool({
                 description: 'Get the menu of a specific restaurant',
-                parameters: z.object({
+                inputSchema: z.object({
                     restaurant_id: z.string(),
                     veg_type: z.string().optional(),
                     jain: z.boolean().optional(),
@@ -72,7 +76,7 @@ FLOW: search_restaurants → get_menu → add_to_cart → view_cart → preview_
             }),
             add_to_cart: tool({
                 description: 'Add a dish to the cart',
-                parameters: z.object({
+                inputSchema: z.object({
                     dish_id: z.string(),
                     quantity: z.number().optional()
                 }),
@@ -80,38 +84,40 @@ FLOW: search_restaurants → get_menu → add_to_cart → view_cart → preview_
             }),
             view_cart: tool({
                 description: 'View the current cart',
-                parameters: z.object({}),
+                inputSchema: z.object({}),
                 execute: async () => callMcp(token, 'view_cart', {})
             }),
             preview_order: tool({
                 description: 'Preview the order and get a confirmation id',
-                parameters: z.object({}),
+                inputSchema: z.object({}),
                 execute: async () => callMcp(token, 'preview_order', {})
             }),
             place_order: tool({
                 description: 'Place the order using confirmation id from preview_order',
-                parameters: z.object({
+                inputSchema: z.object({
                     confirmation_id: z.string()
                 }),
                 execute: async (args) => callMcp(token, 'place_order', args)
             }),
             track_order: tool({
                 description: 'Track the status of an order',
-                parameters: z.object({
+                inputSchema: z.object({
                     order_id: z.string()
                 }),
                 execute: async (args) => callMcp(token, 'track_order', args)
             }),
             cancel_order: tool({
                 description: 'Cancel an order',
-                parameters: z.object({
+                inputSchema: z.object({
                     order_id: z.string()
                 }),
                 execute: async (args) => callMcp(token, 'cancel_order', args)
             })
         },
-        maxSteps: 10
+        stopWhen: isStepCount(10)
     })
 
-    return result.toDataStreamResponse()
+    return createUIMessageStreamResponse({
+        stream: toUIMessageStream({ stream: result.stream })
+    })
 }

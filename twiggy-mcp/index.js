@@ -154,7 +154,7 @@ app.post('/mcp', async (req, res) => {
         const server = createMcpServer(token)
         const transport = new StreamableHTTPServerTransport({
             sessionIdGenerator: undefined
-        })
+        }) 
         await server.connect(transport)
         await transport.handleRequest(req, res, req.body)
     } catch (e) {

@@ -7,14 +7,22 @@ import cartRoutes from './routes/cart.js'
 import orderRoutes from './routes/order.js'
 import {startSimulator}  from './controller/orderStimulator.js'
 import evalRoutes from './routes/eval.js'
+import cors from 'cors'
 
 const app=express()
+app.use(cors({
+    origin: 'http://localhost:3000',
+    credentials: true
+}))
+
 app.use(express.json())
 app.use('/api/auth', authRoutes)
 app.use('/api/restaurants', restaurantRoutes)
 app.use('/api/cart', cartRoutes)
 app.use('/api/orders', orderRoutes)
 app.use('/api/eval', evalRoutes)
+
+
 
 const start=async ()=>{
     try {
